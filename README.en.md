@@ -110,3 +110,10 @@ This project is an independent community compatibility fix and is **not** affili
 ## License
 
 [MIT License](LICENSE)
+
+---
+
+<p align="center">
+  Built by <strong>MrMonkey</strong> (<a href="https://github.com/MrMonkey09">@MrMonkey09</a>) · Engineering, headless gaming, and open-source tools.<br>
+  <sub>Found this fix useful? Consider leaving a ⭐ and check out more projects on my <a href="https://github.com/MrMonkey09">GitHub profile</a>.</sub>
+</p>

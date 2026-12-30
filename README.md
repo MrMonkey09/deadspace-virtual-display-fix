@@ -110,3 +110,10 @@ Este proyecto es un parche comunitario independiente y **no** está afiliado ni 
 ## Licencia
 
 [MIT License](LICENSE)
+
+---
+
+<p align="center">
+  Hecho por <strong>MrMonkey</strong> (<a href="https://github.com/MrMonkey09">@MrMonkey09</a>) · Ingeniería, gaming headless y herramientas open-source.<br>
+  <sub>¿Te sirvió este parche? Deja una ⭐ en el repo y revisa más proyectos en mi <a href="https://github.com/MrMonkey09">perfil de GitHub</a>.</sub>
+</p>
