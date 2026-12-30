@@ -1,61 +1,67 @@
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/Idioma-Espa%C3%B1ol%20(actual)-0A66C2?style=for-the-badge" alt="Español (actual)"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/Language-English-555555?style=for-the-badge" alt="Switch to English"></a>
+  <a href="CONTRIBUTING.md#traducciones--translations"><img src="https://img.shields.io/badge/%2B%20Contribuir-M%C3%A1s%20traducciones-2EA44F?style=for-the-badge" alt="Contribuir más traducciones"></a>
+</p>
+
 # deadspace-virtual-display-fix
 
-Lightweight 32-bit `dinput8.dll` proxy that fixes the immediate **`0xc0000005` startup crash** in **Dead Space (2008)**, **Dead Space 2**, and **Dead Space 3** when playing on a headless PC or virtual display adapter (such as **Apollo / SudoMaker Virtual Display (`SudoVDA`)**, **Sunshine**, **Parsec**, or **Indirect Display Drivers**).
+Proxy ligero `dinput8.dll` de 32 bits que corrige el **crasheo inmediato `0xc0000005` al iniciar** en **Dead Space (2008)**, **Dead Space 2** y **Dead Space 3** cuando juegas en un PC headless o usando un adaptador de pantalla virtual (como **Apollo / SudoMaker Virtual Display (`SudoVDA`)**, **Sunshine**, **Parsec** o **Indirect Display Drivers**).
 
-> **No executable patching, no admin rights, no driver tweaks, and 100% reversible.** Just drop `dinput8.dll` next to the game executable — delete it to uninstall.
+> **Sin parchear ejecutables, sin permisos de administrador, sin tocar drivers y 100% reversible.** Solo copia `dinput8.dll` junto al ejecutable del juego; bórralo para desinstalar.
 
 ---
 
-## The Bug (Root Cause)
+## El bug (causa raíz)
 
-During startup, the classic Visceral Engine enumerates the **primary display adapter** via `EnumDisplayDevices` and searches its `DeviceID` for `"VEN_"` **without checking for `NULL`**:
+Al iniciar, el motor Visceral clásico enumera el **adaptador de pantalla principal** mediante `EnumDisplayDevices` y busca `"VEN_"` dentro de su `DeviceID` **sin comprobar si devuelve `NULL`**:
 
 ```c
-// Simplified from Dead Space (2008), Dead Space 2, and Dead Space 3
+// Simplificado de Dead Space (2008), Dead Space 2 y Dead Space 3
 char* ven = strstr(dd.DeviceID, "VEN_");
-ven += 4;                          // NULL + 4 == 0x00000004 if "VEN_" is missing!
-if (strncmp(ven, "10DE", 5) == 0)  // Access Violation (0xc0000005) reading 0x00000004
+ven += 4;                          // ¡Si falta "VEN_", queda en NULL + 4 = 0x00000004!
+if (strncmp(ven, "10DE", 5) == 0)  // Access Violation (0xc0000005) leyendo 0x00000004
 ```
 
-Virtual display drivers typically report a software device ID without `"VEN_"` (for example, `root\sudomaker\sudovda`). Because the primary adapter lacks `"VEN_"`, all three games immediately crash with exception `0xc0000005`:
+Los drivers de pantalla virtual suelen reportar un `DeviceID` de software sin `"VEN_"` (por ejemplo, `root\sudomaker\sudovda`). Al ser la pantalla principal, los tres juegos se cierran al instante con excepción `0xc0000005`:
 
-| Game | Edition | Known Fault Offset (`0xc0000005`) |
+| Juego | Edición | Offset del fallo (`0xc0000005`) |
 | :--- | :--- | :--- |
 | Dead Space (2008) | Steam (`1.0.0.222`) / EA App (`1.0.0.222`) | `0x00025439` |
 | Dead Space 2 | Steam (`1.0.0.0`) | `0x0004d8d2` |
-| Dead Space 3 | Steam (`1.0.0.1`) | `0x0000bf12` *(same `VEN_` / `10DE` / `1002` lookup)* |
+| Dead Space 3 | Steam (`1.0.0.1`) | `0x0000bf12` *(misma búsqueda `VEN_` / `10DE` / `1002`)* |
 
-*(The 2023 Dead Space Remake runs on Frostbite/DX12 and is not affected.)*
-
----
-
-## How This Fix Works
-
-1. Proxies the 6 standard exports of `SysWOW64\dinput8.dll` cleanly (`DirectInput8Create`, `DllCanUnloadNow`, `DllGetClassObject`, `DllRegisterServer`, `DllUnregisterServer`, `GetdfDIJoystick`).
-2. Installs a minimal 5-byte inline trampoline hook on `user32.dll!EnumDisplayDevicesA` and `user32.dll!EnumDisplayDevicesW` (checks for the exact `8B FF 55 8B EC` hotpatch prologue before patching).
-3. When a game queries display adapters (`lpDevice == NULL`) and receives a primary/virtual adapter whose `DeviceID` lacks `"VEN_"`, it substitutes the **first real `PCI\VEN_` GPU** found on your system (NVIDIA, AMD, or Intel — active or inactive).
-4. Monitor enumeration (`lpDevice != NULL`) and all other apps/drivers remain untouched.
+*(El Remake de Dead Space 2023 usa Frostbite/DX12 y no sufre este problema.)*
 
 ---
 
-## Installation
+## Cómo funciona la solución
 
-1. Download `dinput8.dll` from the **Releases** page (or build it yourself below).
-2. Copy `dinput8.dll` into the game folder next to the `.exe`:
+1. Reenvía limpiamente las 6 exportaciones estándar de `SysWOW64\dinput8.dll` (`DirectInput8Create`, `DllCanUnloadNow`, `DllGetClassObject`, `DllRegisterServer`, `DllUnregisterServer`, `GetdfDIJoystick`).
+2. Instala un hook inline mínimo de 5 bytes (trampolín) sobre `user32.dll!EnumDisplayDevicesA` y `user32.dll!EnumDisplayDevicesW` (verifica antes el prólogo hotpatch exacto `8B FF 55 8B EC`).
+3. Cuando el juego enumera adaptadores (`lpDevice == NULL`) y recibe un adaptador principal/virtual sin `"VEN_"` en `DeviceID`, sustituye esos campos por la **primera GPU real `PCI\VEN_`** presente en tu sistema (NVIDIA, AMD o Intel, esté activa o inactiva).
+4. La enumeración de monitores (`lpDevice != NULL`), los drivers y el resto del sistema quedan intactos.
+
+---
+
+## Instalación
+
+1. Descarga `dinput8.dll` desde la sección **Releases** (o compílalo tú mismo más abajo).
+2. Copia `dinput8.dll` en la carpeta del juego, junto al `.exe`:
    - **Dead Space (2008) — Steam:** `<SteamLibrary>\steamapps\common\Dead Space\`
    - **Dead Space (2008) — EA App:** `<EA Games>\Dead Space\`
    - **Dead Space 2:** `<SteamLibrary>\steamapps\common\Dead Space 2\`
    - **Dead Space 3:** `<SteamLibrary>\steamapps\common\Dead Space 3\`
-3. Launch the game normally through Steam, EA App, Apollo/Moonlight, or Artemis.
+3. Lanza el juego con normalidad desde Steam, EA App, Apollo/Moonlight o Artemis.
 
-### Uninstall
-Delete `dinput8.dll` (and `virtual_display_fix.ini`, if created) from the game directory.
+### Desinstalación
+Borra `dinput8.dll` (y `virtual_display_fix.ini`, si lo creaste) de la carpeta del juego.
 
 ---
 
-## Optional Configuration (`virtual_display_fix.ini`)
+## Configuración opcional (`virtual_display_fix.ini`)
 
-By default, **no config file is needed** — the proxy auto-detects the first real `PCI\VEN_` display adapter in Windows. If you have multiple GPUs or want to force a specific ID, copy `virtual_display_fix.ini.example` to `virtual_display_fix.ini` next to `dinput8.dll`:
+Por defecto **no hace falta ningún archivo de configuración**: el proxy auto-detecta la primera GPU real `PCI\VEN_` en Windows. Si tienes varias GPUs o quieres forzar un ID concreto, copia `virtual_display_fix.ini.example` como `virtual_display_fix.ini` junto a `dinput8.dll`:
 
 ```ini
 [Fix]
@@ -66,17 +72,17 @@ DeviceString=AMD Radeon RX 9060 XT
 
 ---
 
-## Building from Source
+## Compilar desde el código fuente
 
-Requires **Visual Studio 2022+ Build Tools** (x86 C++ workload).
+Requiere **Visual Studio 2022+ Build Tools** (carga de trabajo C++ para x86).
 
-### Using `build.bat` (MSVC x86, static `/MT`)
+### Con `build.bat` (MSVC x86, `/MT` estático)
 ```bat
 build.bat
 ```
-Output: `build\dinput8.dll` (32-bit x86, no VCRedist runtime required).
+Salida: `build\dinput8.dll` (32 bits x86, sin dependencias de VCRedist).
 
-### Using CMake
+### Con CMake
 ```bat
 cmake -B build -A Win32
 cmake --build build --config Release
@@ -84,19 +90,23 @@ cmake --build build --config Release
 
 ---
 
-## Compatibility & Notes
+## Compatibilidad y notas
 
-- Tested on **Windows 11 Pro (Build 22631, 64-bit)**, **AMD Ryzen 5 8600G**, **Radeon RX 9060 XT**, streaming headless via **Apollo (`0.4.7-alpha.1`) + SudoMaker Virtual Display (`1.10.9.289`)** to **Artemis**.
-- Confirmed fixing startup crashes on **Dead Space (2008)** (Steam & EA App), **Dead Space 2** (Steam), and **Dead Space 3** (Steam).
-- Because this is a `dinput8.dll` proxy compiled statically, some antivirus tools occasionally flag unsigned proxy DLLs as false positives. The entire source code is ~260 lines in [`src/dinput8_proxy.cpp`](src/dinput8_proxy.cpp) and builds automatically via GitHub Actions so you can audit and compile it yourself.
-- If **Dead Space (2008)** crashes at a different offset such as `0x0022b635`, remove any hand-written `settings.txt` from `%LOCALAPPDATA%\Electronic Arts\Dead Space\` and let the game generate a fresh one.
+- Probado en **Windows 11 Pro (Build 22631, 64 bits)**, **AMD Ryzen 5 8600G**, **Radeon RX 9060 XT**, en modo headless con **Apollo (`0.4.7-alpha.1`) + SudoMaker Virtual Display (`1.10.9.289`)** hacia **Artemis**.
+- Verificado en **Dead Space (2008)** (Steam y EA App), **Dead Space 2** (Steam) y **Dead Space 3** (Steam).
+- Al ser un proxy `dinput8.dll` sin firma digital, algunos antivirus pueden marcar falsos positivos. Todo el código fuente tiene ~260 líneas en [`src/dinput8_proxy.cpp`](src/dinput8_proxy.cpp) y se compila automáticamente vía GitHub Actions para que puedas auditarlo o compilarlo tú mismo.
+- Si **Dead Space (2008)** falla en otro offset como `0x0022b635`, elimina cualquier `settings.txt` manual en `%LOCALAPPDATA%\Electronic Arts\Dead Space\` y deja que el juego cree el suyo limpio.
 
 ---
 
-## Disclaimer
+## Traducciones
 
-This project is an independent community compatibility fix and is **not** affiliated with or endorsed by Electronic Arts, Visceral Games, Valve, or SudoMaker. It contains **no** copyrighted game code or assets.
+¿Quieres ayudar a traducir la documentación a otro idioma (Português, Français, Deutsch, Italiano, 日本語, etc.)? Revisa la guía en **[CONTRIBUTING.md → Traducciones](CONTRIBUTING.md#traducciones--translations)**.
 
-## License
+## Descargo de responsabilidad
+
+Este proyecto es un parche comunitario independiente y **no** está afiliado ni respaldado por Electronic Arts, Visceral Games, Valve ni SudoMaker. No incluye código ni archivos con derechos de autor de ningún juego.
+
+## Licencia
 
 [MIT License](LICENSE)
