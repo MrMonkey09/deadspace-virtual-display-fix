@@ -1,0 +1,18 @@
+# Build outputs
+build/
+out/
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.dll
+
+# Local configuration overrides
+virtual_display_fix.ini
+
+# Editor / OS files
+.vs/
+.vscode/
+Thumbs.db
+Desktop.ini

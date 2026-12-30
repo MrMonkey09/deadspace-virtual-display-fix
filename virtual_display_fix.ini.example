@@ -1,0 +1,8 @@
+; Optional override for deadspace-virtual-display-fix.
+; Copy this file to virtual_display_fix.ini next to dinput8.dll if you want to
+; force a specific PCI\VEN_ adapter instead of auto-detection.
+
+[Fix]
+Enabled=1
+; DeviceID=PCI\VEN_1002&DEV_7590&SUBSYS_54081849&REV_C0
+; DeviceString=AMD Radeon RX 9060 XT
